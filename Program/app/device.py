@@ -1,0 +1,180 @@
+"""Опрос весоизмерительного преобразователя ТВ-003/05Н."""
+
+from __future__ import annotations
+
+import logging
+import threading
+import time
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Optional
+
+from . import protocol as p
+from .protocol import Frame, TensoError, Weight
+from .transports import Transport, TransportError
+
+log = logging.getLogger(__name__)
+
+
+@dataclass
+class Reading:
+    """Снимок состояния прибора для публикации в OPC UA."""
+
+    net: Optional[Weight] = None
+    gross: Optional[Weight] = None
+    status: Optional[p.SystemStatus] = None
+    timestamp: datetime = field(default_factory=datetime.now)
+    ok: bool = False
+    error: Optional[str] = None
+
+    @property
+    def tare(self) -> Optional[float]:
+        if self.net is None or self.gross is None:
+            return None
+        return round(self.gross.value - self.net.value, self.net.decimals)
+
+
+class TensoDevice:
+    def __init__(
+        self,
+        transport: Transport,
+        address: int = 1,
+        use_crc: bool = True,
+        response_timeout: float = 0.4,
+        retries: int = 2,
+        inter_frame_delay: float = 0.02,
+    ):
+        self.transport = transport
+        self.address = address
+        self.use_crc = use_crc
+        self.response_timeout = response_timeout
+        self.retries = max(1, retries)
+        self.inter_frame_delay = inter_frame_delay
+        self._lock = threading.Lock()
+        self._open = False
+
+        # диагностика
+        self.tx_frames = 0
+        self.rx_frames = 0
+        self.crc_errors = 0
+        self.timeouts = 0
+        self.last_error: Optional[str] = None
+        self.last_success: Optional[datetime] = None
+        self.consecutive_errors = 0
+
+    # --- служебное ---------------------------------------------------------
+
+    def open(self) -> None:
+        if not self._open:
+            self.transport.open()
+            self._open = True
+
+    def close(self) -> None:
+        if self._open:
+            self.transport.close()
+            self._open = False
+
+    @property
+    def is_open(self) -> bool:
+        return self._open
+
+    def _transact(self, cop: int, data: bytes = b"") -> Frame:
+        request = p.build_frame(self.address, cop, data, use_crc=self.use_crc)
+        last_exc: Optional[Exception] = None
+
+        # Повторяем запрос целиком: на полудуплексной шине ответ мог
+        # потеряться из-за помехи, а CRC — не сойтись.
+        for attempt in range(1, self.retries + 1):
+            with self._lock:
+                buffer = b""
+                try:
+                    self.transport.reset_input()
+                    self.transport.write(request)
+                    self.tx_frames += 1
+                    deadline = time.monotonic() + self.response_timeout
+                    frame: Optional[Frame] = None
+                    # Копим байты до таймаута: кадр может прийти по частям.
+                    while time.monotonic() < deadline:
+                        chunk = self.transport.read(max(0.01, deadline - time.monotonic()))
+                        if not chunk:
+                            continue
+                        buffer += chunk
+                        frame, rest = p.parse_frame(buffer, use_crc=self.use_crc)
+                        if frame is not None:
+                            break
+                    if frame is None:
+                        self.timeouts += 1
+                        raise TimeoutError(
+                            f"нет ответа на COP 0x{cop:02X} за {self.response_timeout*1000:.0f} мс"
+                        )
+                except p.CrcError as exc:
+                    self.crc_errors += 1
+                    last_exc = exc
+                    log.warning("CRC: %s", exc)
+                    continue
+                except TimeoutError as exc:
+                    last_exc = exc
+                    log.debug("таймаут: %s", exc)
+                    continue
+                finally:
+                    if self.inter_frame_delay:
+                        time.sleep(self.inter_frame_delay)
+
+            self.rx_frames += 1
+            if frame.address != self.address:
+                log.warning("ответ от чужого адреса %d (ждали %d)", frame.address, self.address)
+                continue
+
+            if frame.cop == p.COP_ERROR:
+                code = frame.data[0] if frame.data else None
+                raise TensoError(code)
+            if frame.cop == p.COP_UNSUPPORTED:
+                raise TensoError(message=f"прибор не поддерживает COP 0x{cop:02X}")
+            if frame.cop != cop:
+                log.warning("неожиданный COP в ответе: 0x%02X вместо 0x%02X", frame.cop, cop)
+                continue
+            return frame
+
+        assert last_exc is not None
+        raise last_exc
+
+    # --- команды -----------------------------------------------------------
+
+    def read_net(self) -> Weight:
+        return p.decode_weight(self._transact(p.COP_GET_NET).data)
+
+    def read_gross(self) -> Weight:
+        return p.decode_weight(self._transact(p.COP_GET_GROSS).data)
+
+    def read_status(self) -> p.SystemStatus:
+        data = self._transact(p.COP_GET_SYSTEM_STATE).data
+        if not data:
+            raise TensoError(message="пустой ответ состояния")
+        return p.decode_status(data[0])
+
+    def read_serial(self) -> int:
+        return p.decode_serial(self._transact(p.COP_GET_SERIAL).data)
+
+    def zero(self) -> None:
+        """Обнулить показания веса (COP C0h). Не тара."""
+        self._transact(p.COP_ZERO)
+
+    def read(self, with_gross: bool = True, with_status: bool = True) -> Reading:
+        """Один цикл опроса: НЕТТО + (БРУТТО) + (состояние)."""
+        reading = Reading()
+        try:
+            reading.net = self.read_net()
+            if with_gross:
+                reading.gross = self.read_gross()
+            if with_status:
+                reading.status = self.read_status()
+            reading.ok = True
+            self.last_success = datetime.now()
+            self.last_error = None
+        except (TensoError, TransportError, OSError, TimeoutError) as exc:
+            reading.ok = False
+            reading.error = str(exc)
+            self.last_error = reading.error
+            log.warning("опрос не удался: %s", exc)
+        reading.timestamp = datetime.now()
+        return reading

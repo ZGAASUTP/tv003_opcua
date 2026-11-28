@@ -1,0 +1,43 @@
+{
+  "version": 2,
+  "autostart": true,
+  "poll_interval_ms": 500,
+  "opcua": {
+    "enabled": true,
+    "bind": "0.0.0.0",
+    "port": 4840,
+    "namespace": "urn:tenso-m:tv003",
+    "security": true,
+    "cert_dir": "certs"
+  },
+  "terminals": [
+    {
+      "name": "Весы 1",
+      "kind": "ethernet",
+      "host": "127.0.0.1",
+      "port": 4001,
+      "com_port": "COM1",
+      "baudrate": 9600,
+      "parity": "N",
+      "stopbits": 1,
+      "address": 1,
+      "use_crc": true,
+      "timeout_ms": 400,
+      "retries": 1
+    },
+    {
+      "name": "Весы 2",
+      "kind": "ethernet",
+      "host": "127.0.0.1",
+      "port": 4002,
+      "com_port": "COM1",
+      "baudrate": 9600,
+      "parity": "N",
+      "stopbits": 1,
+      "address": 1,
+      "use_crc": true,
+      "timeout_ms": 400,
+      "retries": 1
+    }
+  ]
+}

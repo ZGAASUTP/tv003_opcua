@@ -1,0 +1,11 @@
+14:32:05.274 старт, каталог D:\DSH Workspaces\tenso_opcua\Emulator\
+14:32:05.295 запущен pid 7308, аргументы: -m app.emulator
+14:33:14.144 процесс завершился, код 0
+14:37:10.829 старт, каталог D:\DSH Workspaces\tenso_opcua\Emulator\
+14:37:10.893 запущен pid 6084, аргументы: -m app.emulator --port 4001 --start --gross 1200 --decimals 2
+14:38:52.666 старт, каталог D:\DSH Workspaces\tenso_opcua\Emulator\
+14:38:52.678 запущен pid 9020, аргументы: -m app.emulator
+14:39:28.452 процесс завершился, код 0
+14:40:33.116 старт, каталог D:\DSH Workspaces\tenso_opcua\Emulator\
+14:40:33.125 запущен pid 7844, аргументы: -m app.emulator
+14:42:49.416 процесс завершился, код 0
