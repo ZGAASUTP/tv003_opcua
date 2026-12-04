@@ -20,6 +20,23 @@ class CrcTests(unittest.TestCase):
     def test_single_bit_difference_changes_crc(self):
         self.assertNotEqual(p.crc8(b"\x01\xc2\x00"), p.crc8(b"\x01\xc2\x01"))
 
+    def test_real_device_vectors(self):
+        """Значения, снятые с живого ТВ-003/05Н (проверка алгоритма)."""
+        self.assertEqual(p.crc8(b"\x01\xc3"), 0xE3)
+        self.assertEqual(p.crc8(b"\x02\xc3"), 0xE6)
+        self.assertEqual(p.crc8(b"\x01\xc2"), 0x8A)
+        self.assertEqual(p.crc8(b"\x01\xc3\x00\x00\x00\x30"), 0x2C)
+        self.assertEqual(p.crc8(b"\x01\xc3\x88\x08\x00\x30"), 0x2A)
+        self.assertEqual(p.build_frame(1, p.COP_GET_NET), b"\xff\x01\xc2\x8a\xff\xff")
+
+    def test_parse_real_device_frame(self):
+        frame, rest = p.parse_frame(b"\xff\x01\xc3\x88\x08\x00\x30\x2a\xff\xff")
+        self.assertIsNotNone(frame)
+        self.assertEqual(rest, b"")
+        weight = p.decode_weight(frame.data)
+        self.assertAlmostEqual(weight.value, 888.0)
+        self.assertTrue(weight.stable)
+
 
 class FrameTests(unittest.TestCase):
     def test_build_layout(self):

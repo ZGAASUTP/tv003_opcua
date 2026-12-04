@@ -48,6 +48,8 @@ class TerminalConfig:
     use_crc: bool = True
     timeout_ms: int = 400
     retries: int = 1
+    #: Только приём: не отправлять прибору никаких кадров, разбирать поток.
+    passive: bool = False
 
     @classmethod
     def from_dict(cls, data: dict) -> "TerminalConfig":
@@ -78,6 +80,7 @@ class TerminalConfig:
             "use_crc": bool(self.use_crc),
             "timeout_ms": int(self.timeout_ms),
             "retries": int(self.retries),
+            "passive": bool(self.passive),
         }
 
     def to_device_cfg(self) -> dict:

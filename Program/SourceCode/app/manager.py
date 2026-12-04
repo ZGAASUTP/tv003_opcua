@@ -161,6 +161,9 @@ class TerminalManager:
                 )
             if not runtime.device.is_open:
                 runtime.device.open()
+            if cfg.passive:
+                window = max(0.3, self.config.poll_interval_ms / 1000.0)
+                return runtime.device.read_passive(window=window)
             return runtime.device.read(with_status=False)
         except Exception as exc:  # порт, сеть, протокол
             if runtime.device is not None:
@@ -180,6 +183,14 @@ class TerminalManager:
         tare: Optional[float] = None
         if gross is not None and net is not None:
             tare = round(gross - net, decimals)
+        # В пассивном режиме кадр состояния может не приходить — берём флаги
+        # из последнего кадра веса.
+        weight = (reading.net or reading.gross) if reading else None
+        stable = bool(reading and reading.status and reading.status.stable)
+        overload = bool(reading and reading.status and reading.status.overload)
+        if reading and reading.status is None and weight is not None:
+            stable = bool(weight.stable)
+            overload = bool(weight.overload)
         return Snapshot(
             index=runtime.index,
             name=runtime.cfg.name,
@@ -193,8 +204,8 @@ class TerminalManager:
             tare=tare,
             last_tare_at=runtime.last_tare_at,
             decimals=decimals,
-            stable=bool(reading and reading.net and reading.net.stable),
-            overload=bool(reading and reading.net and reading.net.overload),
+            stable=stable,
+            overload=overload,
             error="" if reading is None or reading.ok else (reading.error or "ошибка"),
             timestamp=reading.timestamp if reading else datetime.now(),
             frames_sent=runtime.device.tx_frames if runtime.device else 0,
@@ -233,6 +244,9 @@ class TerminalManager:
         with self.lock:
             runtime = self._runtime(index)
             device = runtime.device
+            passive = runtime.cfg.passive
+        if passive:
+            raise ValueError("терминал в режиме «только приём»: команды не отправляются")
         if device is None or not device.is_open:
             raise ValueError("прибор не опрашивается — включите опрос")
 

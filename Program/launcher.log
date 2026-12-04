@@ -9,3 +9,12 @@
 14:40:47.966 старт, каталог D:\DSH Workspaces\tenso_opcua\Program\
 14:40:47.975 запущен pid 2796, аргументы: -m app.gui
 14:42:46.884 процесс завершился, код 0
+12:15:13.685 старт, каталог D:\DSH Workspaces\tenso_opcua\Program\
+12:15:13.740 запущен pid 10080, аргументы: -m app.gui
+12:16:51.874 старт, каталог D:\DSH Workspaces\tenso_opcua\Program\
+12:16:51.927 запущен pid 10928, аргументы: -m app.gui
+12:17:45.987 старт, каталог D:\DSH Workspaces\tenso_opcua\Program\
+12:17:46.055 запущен pid 4152, аргументы: -m app.gui
+12:29:51.811 старт, каталог D:\DSH Workspaces\tenso_opcua\Program\
+12:29:51.820 запущен pid 10816, аргументы: -m app.gui
+12:35:19.848 процесс завершился, код 0

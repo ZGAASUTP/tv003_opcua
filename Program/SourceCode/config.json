@@ -14,30 +14,17 @@
     {
       "name": "Весы 1",
       "kind": "ethernet",
-      "host": "127.0.0.1",
-      "port": 4001,
+      "host": "192.168.100.181",
+      "port": 1001,
       "com_port": "COM1",
       "baudrate": 9600,
       "parity": "N",
       "stopbits": 1,
       "address": 1,
       "use_crc": true,
-      "timeout_ms": 400,
-      "retries": 1
-    },
-    {
-      "name": "Весы 2",
-      "kind": "ethernet",
-      "host": "127.0.0.1",
-      "port": 4002,
-      "com_port": "COM1",
-      "baudrate": 9600,
-      "parity": "N",
-      "stopbits": 1,
-      "address": 1,
-      "use_crc": true,
-      "timeout_ms": 400,
-      "retries": 1
+      "timeout_ms": 1000,
+      "retries": 3,
+      "passive": true
     }
   ]
 }

@@ -1,6 +1,18 @@
-2026-11-28 14:40:49,906 INFO    app.opcua_server: OPC UA: сертификат D:\DSH Workspaces\tenso_opcua\Program\certs\server_cert.der, URI urn:AIT_ZGA:TensoM:Vesy
-2026-11-28 14:40:49,913 INFO    app.opcua_server: OPC UA: opc.tcp://0.0.0.0:4840/tenso/, пространство имён urn:tenso-m:tv003
-2026-11-28 14:40:49,916 INFO    __main__: OPC UA запущен: opc.tcp://0.0.0.0:4840/tenso/
-2026-11-28 14:40:49,918 INFO    app.manager: опрос запущен: 2 терминал(ов), период 500 мс
-2026-11-28 14:41:33,203 INFO    app.manager: терминал Весы 1: отправлена команда обнуления (C0h)
-2026-11-28 14:42:45,624 INFO    app.manager: опрос остановлен
+2026-11-30 12:29:53,700 INFO    app.opcua_server: OPC UA: сертификат D:\DSH Workspaces\tenso_opcua\Program\certs\server_cert.der, URI urn:AIT_ZGA:TensoM:Vesy
+2026-11-30 12:29:53,704 INFO    app.opcua_server: OPC UA: opc.tcp://0.0.0.0:4840/tenso/, пространство имён urn:tenso-m:tv003
+2026-11-30 12:29:53,706 INFO    __main__: OPC UA запущен: opc.tcp://0.0.0.0:4840/tenso/
+2026-11-30 12:29:53,707 INFO    app.manager: опрос запущен: 1 терминал(ов), период 500 мс
+2026-11-30 12:30:00,183 INFO    app.manager: опрос остановлен
+2026-11-30 12:30:08,145 INFO    app.opcua_server: OPC UA: сертификат D:\DSH Workspaces\tenso_opcua\Program\certs\server_cert.der, URI urn:AIT_ZGA:TensoM:Vesy
+2026-11-30 12:30:08,154 INFO    app.opcua_server: OPC UA: opc.tcp://0.0.0.0:4840/tenso/, пространство имён urn:tenso-m:tv003
+2026-11-30 12:30:08,156 INFO    __main__: OPC UA запущен: opc.tcp://0.0.0.0:4840/tenso/
+2026-11-30 12:30:08,156 INFO    app.manager: опрос запущен: 1 терминал(ов), период 500 мс
+2026-11-30 12:30:16,256 INFO    app.manager: опрос остановлен
+2026-11-30 12:30:42,996 INFO    app.opcua_server: OPC UA: сертификат D:\DSH Workspaces\tenso_opcua\Program\certs\server_cert.der, URI urn:AIT_ZGA:TensoM:Vesy
+2026-11-30 12:30:42,999 INFO    app.opcua_server: OPC UA: opc.tcp://0.0.0.0:4840/tenso/, пространство имён urn:tenso-m:tv003
+2026-11-30 12:32:59,008 INFO    app.manager: опрос запущен: 1 терминал(ов), период 500 мс
+2026-11-30 12:33:04,877 INFO    app.manager: опрос остановлен
+2026-11-30 12:33:20,071 INFO    app.opcua_server: OPC UA: сертификат D:\DSH Workspaces\tenso_opcua\Program\certs\server_cert.der, URI urn:AIT_ZGA:TensoM:Vesy
+2026-11-30 12:33:20,075 INFO    app.opcua_server: OPC UA: opc.tcp://0.0.0.0:4840/tenso/, пространство имён urn:tenso-m:tv003
+2026-11-30 12:33:23,949 INFO    app.manager: опрос запущен: 1 терминал(ов), период 500 мс
+2026-11-30 12:35:16,427 INFO    app.manager: опрос остановлен

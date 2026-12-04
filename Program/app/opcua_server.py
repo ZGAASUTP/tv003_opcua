@@ -166,9 +166,21 @@ class DeviceNode:
         bad = ua.StatusCode(ua.StatusCodes.BadCommunicationError)
 
         if snap.online:
-            await self._write(self.net, snap.net if snap.net is not None else 0.0,
-                              ua.VariantType.Double, good)
-            await self._write(self.gross, snap.gross or 0.0, ua.VariantType.Double, good)
+            # В пассивном режиме прибор может отдавать только БРУТТО:
+            # отсутствующее значение публикуем как NaN с плохим качеством,
+            # а не как честный ноль.
+            await self._write(
+                self.net,
+                snap.net if snap.net is not None else float("nan"),
+                ua.VariantType.Double,
+                good if snap.net is not None else bad,
+            )
+            await self._write(
+                self.gross,
+                snap.gross if snap.gross is not None else float("nan"),
+                ua.VariantType.Double,
+                good if snap.gross is not None else bad,
+            )
             await self._write(self.tare, snap.tare or 0.0, ua.VariantType.Double, good)
             await self._write(self.stable, snap.stable, ua.VariantType.Boolean, good)
             await self._write(self.overload, snap.overload, ua.VariantType.Boolean, good)

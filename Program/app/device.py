@@ -79,39 +79,68 @@ class TensoDevice:
         return self._open
 
     def _transact(self, cop: int, data: bytes = b"") -> Frame:
+        """Отправить запрос и дождаться ответа именно с этим COP.
+
+        Прибор может параллельно отдавать поток кадров (например, C3h), поэтому
+        кадры с другим COP и битые кадры пропускаем, а не считаем ошибкой —
+        иначе ответ на C2h теряется среди потока.
+        """
         request = p.build_frame(self.address, cop, data, use_crc=self.use_crc)
         last_exc: Optional[Exception] = None
+        saw_crc: Optional[p.CrcError] = None
 
-        # Повторяем запрос целиком: на полудуплексной шине ответ мог
-        # потеряться из-за помехи, а CRC — не сойтись.
         for attempt in range(1, self.retries + 1):
+            frame: Optional[Frame] = None
+            buffer = b""
             with self._lock:
-                buffer = b""
                 try:
                     self.transport.reset_input()
                     self.transport.write(request)
                     self.tx_frames += 1
                     deadline = time.monotonic() + self.response_timeout
-                    frame: Optional[Frame] = None
-                    # Копим байты до таймаута: кадр может прийти по частям.
                     while time.monotonic() < deadline:
                         chunk = self.transport.read(max(0.01, deadline - time.monotonic()))
-                        if not chunk:
-                            continue
-                        buffer += chunk
-                        frame, rest = p.parse_frame(buffer, use_crc=self.use_crc)
+                        if chunk:
+                            buffer += chunk
+                        while True:
+                            try:
+                                candidate, rest = p.parse_frame(buffer, use_crc=self.use_crc)
+                            except p.CrcError as exc:
+                                self.crc_errors += 1
+                                last_exc = exc
+                                saw_crc = exc
+                                buffer = buffer[1:] if buffer else b""
+                                continue
+                            except p.TensoError as exc:
+                                last_exc = exc
+                                buffer = buffer[1:] if buffer else b""
+                                continue
+                            if candidate is None:
+                                buffer = rest
+                                break
+                            buffer = rest
+                            if candidate.address != self.address:
+                                log.debug("кадр от чужого адреса %d", candidate.address)
+                                continue
+                            if candidate.cop == p.COP_ERROR:
+                                code = candidate.data[0] if candidate.data else None
+                                raise TensoError(code)
+                            if candidate.cop == p.COP_UNSUPPORTED:
+                                raise TensoError(message=f"прибор не поддерживает COP 0x{cop:02X}")
+                            if candidate.cop != cop:
+                                log.debug("пропускаю кадр COP 0x%02X", candidate.cop)
+                                continue
+                            frame = candidate
+                            break
                         if frame is not None:
                             break
                     if frame is None:
                         self.timeouts += 1
+                        if saw_crc is not None:
+                            raise saw_crc
                         raise TimeoutError(
                             f"нет ответа на COP 0x{cop:02X} за {self.response_timeout*1000:.0f} мс"
                         )
-                except p.CrcError as exc:
-                    self.crc_errors += 1
-                    last_exc = exc
-                    log.warning("CRC: %s", exc)
-                    continue
                 except TimeoutError as exc:
                     last_exc = exc
                     log.debug("таймаут: %s", exc)
@@ -119,24 +148,50 @@ class TensoDevice:
                 finally:
                     if self.inter_frame_delay:
                         time.sleep(self.inter_frame_delay)
-
             self.rx_frames += 1
-            if frame.address != self.address:
-                log.warning("ответ от чужого адреса %d (ждали %d)", frame.address, self.address)
-                continue
-
-            if frame.cop == p.COP_ERROR:
-                code = frame.data[0] if frame.data else None
-                raise TensoError(code)
-            if frame.cop == p.COP_UNSUPPORTED:
-                raise TensoError(message=f"прибор не поддерживает COP 0x{cop:02X}")
-            if frame.cop != cop:
-                log.warning("неожиданный COP в ответе: 0x%02X вместо 0x%02X", frame.cop, cop)
-                continue
             return frame
 
         assert last_exc is not None
         raise last_exc
+
+    def read_passive(self, window: float = 0.6) -> Reading:
+        """Только приём: разобрать поток кадров, ничего не отправляя прибору.
+
+        Используется, когда прибор сам передаёт данные (инициативная передача)
+        или когда в линии уже есть ведущий, которому нельзя мешать запросами.
+        """
+        reading = Reading()
+        deadline = time.monotonic() + max(0.05, window)
+        buffer = b""
+        while time.monotonic() < deadline:
+            chunk = self.transport.read(max(0.01, deadline - time.monotonic()))
+            if not chunk:
+                continue
+            buffer += chunk
+            while True:
+                try:
+                    frame, rest = p.parse_frame(buffer, use_crc=self.use_crc)
+                except p.TensoError:
+                    buffer = buffer[1:] if buffer else b""
+                    continue
+                if frame is None:
+                    buffer = rest
+                    break
+                buffer = rest
+                self.rx_frames += 1
+                if frame.address != self.address:
+                    continue
+                if frame.cop == p.COP_GET_NET and frame.data:
+                    reading.net = p.decode_weight(frame.data)
+                elif frame.cop == p.COP_GET_GROSS and frame.data:
+                    reading.gross = p.decode_weight(frame.data)
+                elif frame.cop == p.COP_GET_SYSTEM_STATE and frame.data:
+                    reading.status = p.decode_status(frame.data[0])
+        reading.ok = reading.net is not None or reading.gross is not None
+        reading.timestamp = time.time()
+        if not reading.ok:
+            reading.error = "прибор не передал ни одного кадра"
+        return reading
 
     # --- команды -----------------------------------------------------------
 
